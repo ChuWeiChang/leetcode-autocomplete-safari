@@ -1,0 +1,36 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          xcrun safari-web-extension-converter extension \
+            --project-location xcode --app-name LeetCodeAutocomplete \
+            --bundle-identifier com.chuweichang.leetcode-autocomplete \
+            --macos-only --swift --copy-resources --no-open --no-prompt --force
+
+      - name: Build app
+        run: |
+          xcodebuild -project xcode/LeetCodeAutocomplete/LeetCodeAutocomplete.xcodeproj \
+            -alltargets -configuration Release SYMROOT="$PWD/out" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=""
+
+      - name: Zip app
+        run: ditto -c -k --keepParent out/Release/LeetCodeAutocomplete.app LeetCodeAutocomplete.zip
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          gh release view "$TAG" >/dev/null 2>&1 \
+            && gh release upload "$TAG" LeetCodeAutocomplete.zip --clobber \
+            || gh release create "$TAG" LeetCodeAutocomplete.zip --generate-notes
