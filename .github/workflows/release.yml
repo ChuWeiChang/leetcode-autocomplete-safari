@@ -10,12 +10,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The converter names the app after --app-name but the extension after
+      # --bundle-identifier. Xcode needs the app's identifier to be a prefix of the
+      # extension's, so the last part of --bundle-identifier must equal --app-name.
       - name: Generate Xcode project
         run: |
           xcrun safari-web-extension-converter extension \
             --project-location xcode --app-name LeetCodeAutocomplete \
-            --bundle-identifier com.chuweichang.leetcode-autocomplete \
+            --bundle-identifier com.chuweichang.LeetCodeAutocomplete \
             --macos-only --swift --copy-resources --no-open --no-prompt --force
+          grep -h PRODUCT_BUNDLE_IDENTIFIER xcode/LeetCodeAutocomplete/*.xcodeproj/project.pbxproj | sort -u
 
       - name: Build app
         run: |
