@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "LeetCode Autocomplete",
+  "version": "1.0.0",
+  "description": "IDE-style code completion in the LeetCode editor. Runs entirely in the page; nothing is sent anywhere.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png",
+    "512": "icons/icon-512.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://leetcode.com/*"],
+      "js": ["src/data.js", "src/engine.js", "src/monaco.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}
