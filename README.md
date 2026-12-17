@@ -13,22 +13,59 @@ In C++, picking a member after `.` on a pointer changes the `.` to `->`.
 
 ## Install
 
-1. In Safari, open **Settings > Advanced** and turn on **Show features for web developers**.
-2. Open **Settings > Developer**, click **Add Temporary Extension…**, and choose the `extension` folder.
-3. In **Settings > Extensions**, make sure LeetCode Autocomplete is on, and allow it on leetcode.com.
-4. Reload any open LeetCode tab.
+> [!NOTE]
+> With the quick install, Safari drops the extension every time it quits, because it isn't signed with an Apple certificate. To avoid this, [build a signed copy](#build-a-signed-copy). Otherwise, after reopening Safari:
+> - **Homebrew:** turn on **Allow unsigned extensions** again and open the app once.
+> - **From this repository:** add the `extension` folder again. Safari also removes it after 24 hours.
 
-Safari removes temporary extensions when it quits, or after 24 hours, so you then repeat step 2.
+### Quick install
 
-### Keeping it installed
+In Safari, open **Settings > Advanced** and turn on **Show features for web developers**. Then choose one of these:
 
-This needs Xcode, which wraps the extension in a small Mac app:
+**Homebrew** (macOS 26.5 or later)
 
 ```sh
-xcrun safari-web-extension-packager extension --macos-only
+brew install --cask chuweichang/tap/leetcode-autocomplete-safari
 ```
 
-Choose your team under **Signing & Capabilities** for both targets, then press Run. Without signing, Safari turns the extension off each time it quits.
+1. Open **LeetCodeAutocomplete** from Applications. macOS blocks it the first time: click **Done**, then go to **System Settings > Privacy & Security** and click **Open Anyway**.
+2. In Safari, open **Settings > Developer** and turn on **Allow unsigned extensions**.
+
+**From this repository**, without installing an app
+
+1. Download or clone this repository.
+2. In Safari, open **Settings > Developer**, click **Add Temporary Extension…**, and choose the `extension` folder.
+
+Either way, finish in **Settings > Extensions**: turn on LeetCode Autocomplete, allow it on leetcode.com, and reload any open LeetCode tab.
+
+### Build a signed copy
+
+You need Xcode and an Apple ID. If you installed the Homebrew version, remove it first with `brew uninstall --cask leetcode-autocomplete-safari`.
+
+```sh
+git clone https://github.com/ChuWeiChang/leetcode-autocomplete-safari.git
+cd leetcode-autocomplete-safari
+xcrun safari-web-extension-packager extension --macos-only --swift \
+  --app-name LeetCodeAutocomplete \
+  --bundle-identifier com.chuweichang.LeetCodeAutocomplete \
+  --project-location xcode
+```
+
+The last command opens the project in Xcode. Open **Signing & Capabilities** and choose your team for both targets: the app and the extension. You only need to do this once.
+
+Then build the app, copy it to Applications and open it, which is how Safari finds the extension:
+
+```sh
+xcodebuild -project xcode/LeetCodeAutocomplete/LeetCodeAutocomplete.xcodeproj \
+  -scheme LeetCodeAutocomplete -configuration Release -derivedDataPath out build \
+&& rm -rf /Applications/LeetCodeAutocomplete.app \
+&& ditto out/Build/Products/Release/LeetCodeAutocomplete.app /Applications/LeetCodeAutocomplete.app \
+&& open /Applications/LeetCodeAutocomplete.app
+```
+
+Finally, in Safari, open **Settings > Extensions**, turn on LeetCode Autocomplete, and allow it on leetcode.com.
+
+To update later, run `git pull`, then the build command again.
 
 ## Keys
 
