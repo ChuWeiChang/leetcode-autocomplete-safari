@@ -7,6 +7,8 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    # The signing secrets are stored in this environment.
+    environment: SIGNING_P12
     env:
       APP: out/Release/LeetCodeAutocomplete.app
       TEAM_ID: C9JG7R3FT5
@@ -17,7 +19,7 @@ jobs:
       # can make. It isn't notarized, so macOS still asks people to allow the app
       # the first time they open it. The certificate expires on 2027-12-17.
       #
-      # Repository secrets (Settings > Secrets and variables > Actions):
+      # Secrets of the SIGNING_P12 environment (Settings > Environments):
       #   SIGNING_P12           the certificate and its key, exported as .p12, base64-encoded
       #   SIGNING_P12_PASSWORD  the password the .p12 was exported with
       - name: Import signing certificate
