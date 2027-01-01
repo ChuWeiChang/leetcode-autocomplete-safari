@@ -7,8 +7,42 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    env:
+      APP: out/Release/LeetCodeAutocomplete.app
+      TEAM_ID: C9JG7R3FT5
     steps:
       - uses: actions/checkout@v4
+
+      # Signed with an "Apple Development" certificate, which a free Apple Account
+      # can make. It isn't notarized, so macOS still asks people to allow the app
+      # the first time they open it. The certificate expires on 2027-12-17.
+      #
+      # Repository secrets (Settings > Secrets and variables > Actions):
+      #   SIGNING_P12           the certificate and its key, exported as .p12, base64-encoded
+      #   SIGNING_P12_PASSWORD  the password the .p12 was exported with
+      - name: Import signing certificate
+        env:
+          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_P12" ] || [ -z "$SIGNING_P12_PASSWORD" ]; then
+            echo "::error::Set the SIGNING_P12 and SIGNING_P12_PASSWORD repository secrets"
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          curl -sSfL -o "$RUNNER_TEMP/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -f pkcs12 -P "$SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "Apple Development" \
+            || { echo "::error::No valid Apple Development identity in SIGNING_P12"; exit 1; }
 
       # The converter names the app after --app-name but the extension after
       # --bundle-identifier. Xcode needs the app's identifier to be a prefix of the
@@ -19,16 +53,22 @@ jobs:
             --project-location xcode --app-name LeetCodeAutocomplete \
             --bundle-identifier com.chuweichang.LeetCodeAutocomplete \
             --macos-only --swift --copy-resources --no-open --no-prompt --force
-          grep -h PRODUCT_BUNDLE_IDENTIFIER xcode/LeetCodeAutocomplete/*.xcodeproj/project.pbxproj | sort -u
 
-      - name: Build app
+      - name: Build and sign app
         run: |
           xcodebuild -project xcode/LeetCodeAutocomplete/LeetCodeAutocomplete.xcodeproj \
             -alltargets -configuration Release SYMROOT="$PWD/out" \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=""
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development" \
+            DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E "^Authority|^TeamIdentifier"
 
       - name: Zip app
-        run: ditto -c -k --keepParent out/Release/LeetCodeAutocomplete.app LeetCodeAutocomplete.zip
+        run: |
+          ditto -c -k --keepParent "$APP" LeetCodeAutocomplete.zip
+          shasum -a 256 LeetCodeAutocomplete.zip
 
       - name: Attach to release
         env:
