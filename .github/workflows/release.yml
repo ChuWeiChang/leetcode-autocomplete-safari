@@ -65,9 +65,14 @@ jobs:
             -alltargets -configuration Release SYMROOT="$PWD/out" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development" \
             DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             MARKETING_VERSION="${GITHUB_REF_NAME#v}"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          # Xcode adds the sandbox from build settings while signing; Safari
+          # won't load the extension without it.
+          for bundle in "$APP" "$APP"/Contents/PlugIns/*.appex; do
+            codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q "com.apple.security.app-sandbox" \
+              || { echo "::error::$(basename "$bundle") is not sandboxed"; exit 1; }
+          done
           codesign -dvv "$APP" 2>&1 | grep -E "^Authority|^TeamIdentifier"
 
       - name: Zip app
