@@ -10,6 +10,7 @@ jobs:
     env:
       APP: out/Release/LeetCodeAutocomplete.app
       TEAM_ID: C9JG7R3FT5
+      SIGNING_CONFIGURED: ${{ secrets.SIGNING_P12 != '' || secrets.SIGNING_P12_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -17,10 +18,11 @@ jobs:
       # can make. It isn't notarized, so macOS still asks people to allow the app
       # the first time they open it. The certificate expires on 2027-12-17.
       #
-      # Repository secrets (Settings > Secrets and variables > Actions):
+      # Optional repository secrets (Settings > Secrets and variables > Actions):
       #   SIGNING_P12           the certificate and its key, exported as .p12, base64-encoded
       #   SIGNING_P12_PASSWORD  the password the .p12 was exported with
       - name: Import signing certificate
+        if: env.SIGNING_CONFIGURED == 'true'
         env:
           SIGNING_P12: ${{ secrets.SIGNING_P12 }}
           SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
@@ -56,14 +58,21 @@ jobs:
 
       - name: Build and sign app
         run: |
+          if [ "$SIGNING_CONFIGURED" = "true" ]; then
+            SIGNING_ARGS=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development"
+              DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER=""
+              CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO)
+          else
+            echo "::warning::Signing secrets are not configured; building an unsigned app"
+            SIGNING_ARGS=(CODE_SIGNING_ALLOWED=NO)
+          fi
           xcodebuild -project xcode/LeetCodeAutocomplete/LeetCodeAutocomplete.xcodeproj \
             -alltargets -configuration Release SYMROOT="$PWD/out" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development" \
-            DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
-            MARKETING_VERSION="${GITHUB_REF_NAME#v}"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dvv "$APP" 2>&1 | grep -E "^Authority|^TeamIdentifier"
+            "${SIGNING_ARGS[@]}" MARKETING_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$SIGNING_CONFIGURED" = "true" ]; then
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            codesign -dvv "$APP" 2>&1 | grep -E "^Authority|^TeamIdentifier"
+          fi
 
       - name: Zip app
         run: |

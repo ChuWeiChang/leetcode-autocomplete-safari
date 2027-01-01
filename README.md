@@ -42,6 +42,8 @@ Either way, finish in **Settings > Extensions**: turn on LeetCode Autocomplete, 
 
 You need Xcode and an Apple ID. If you installed the Homebrew version, remove it first with `brew uninstall --cask leetcode-autocomplete-safari`.
 
+The GitHub release workflow signs its app when both signing secrets are configured. When neither secret is configured, it uploads an unsigned app instead.
+
 ```sh
 git clone https://github.com/ChuWeiChang/leetcode-autocomplete-safari.git
 cd leetcode-autocomplete-safari
